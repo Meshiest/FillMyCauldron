@@ -1,0 +1,64 @@
+# Publish the current version to Modrinth and create a matching GitHub release
+# tagged <minecraft_version>-<mod_version> with the jar attached. Run it by hand
+# from the Actions tab (or `just release`) after bumping gradle.properties.
+
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      changelog:
+        description: "Changelog (defaults to \"release for <minecraft version>\")"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-22.04
+    environment: modrinth
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: setup jdk 25
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          java-version: 25
+          distribution: "microsoft"
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: read versions
+        id: versions
+        env:
+          CHANGELOG: ${{ inputs.changelog }}
+        run: |
+          prop() { grep "^$1=" gradle.properties | cut -d= -f2- | tr -d '\r'; }
+          mc=$(prop minecraft_version)
+          tag="$mc-$(prop mod_version)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "jar=build/libs/$(prop archives_base_name)+$tag.jar" >> "$GITHUB_OUTPUT"
+          echo "changelog=${CHANGELOG:-release for $mc}" >> "$GITHUB_OUTPUT"
+      - name: check the release does not exist yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.versions.outputs.tag }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::Release $TAG already exists; bump mod_version first"
+            exit 1
+          fi
+      - name: build and publish to modrinth
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          CHANGELOG: ${{ steps.versions.outputs.changelog }}
+        run: ./gradlew build modrinth "-Pchangelog=$CHANGELOG"
+      - name: create github release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.versions.outputs.tag }}
+          JAR: ${{ steps.versions.outputs.jar }}
+          CHANGELOG: ${{ steps.versions.outputs.changelog }}
+        run: gh release create "$TAG" "$JAR" --title "$TAG" --notes "$CHANGELOG" --target "$GITHUB_SHA"

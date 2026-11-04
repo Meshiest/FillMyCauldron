@@ -21,6 +21,18 @@ server:
 sources:
     {{gradlew}} genSources
 
+# Build and upload this version to Modrinth (needs MODRINTH_TOKEN)
+publish changelog="":
+    {{gradlew}} build modrinth "-Pchangelog={{changelog}}"
+
+# Show what `publish` would upload, without uploading
+publish-dry changelog="":
+    {{gradlew}} build modrinth -PdryRun "-Pchangelog={{changelog}}"
+
+# Run the release workflow on GitHub (Modrinth + GitHub release) for the pushed main branch
+release changelog="":
+    gh workflow run release.yml --ref main -f "changelog={{changelog}}"
+
 clean:
     {{gradlew}} clean
 

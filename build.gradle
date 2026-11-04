@@ -1,6 +1,7 @@
 plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 	id 'maven-publish'
+	id 'com.modrinth.minotaur' version "${minotaur_version}"
 }
 
 version = project.mod_version
@@ -59,6 +60,24 @@ jar {
 
 	from("LICENSE") {
 		rename { "${it}_$archivesName"}
+	}
+}
+
+// publish to Modrinth with `./gradlew modrinth` (token from MODRINTH_TOKEN)
+modrinth {
+	token = System.getenv("MODRINTH_TOKEN")
+	projectId = "fill-my-cauldron"
+	versionNumber = project.mod_version
+	versionName = "Fill My Cauldron ${project.minecraft_version}-${project.mod_version}"
+	versionType = "release"
+	uploadFile = jar
+	gameVersions = [project.minecraft_version]
+	loaders = ["fabric"]
+	changelog = project.findProperty("changelog") ?: ""
+	// -PdryRun prints the request instead of uploading
+	debugMode = project.hasProperty("dryRun")
+	dependencies {
+		required.project "fabric-api"
 	}
 }
 
