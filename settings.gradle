@@ -8,3 +8,5 @@ pluginManagement {
 		gradlePluginPortal()
 	}
 }
+// Should match your modid
+rootProject.name = 'fill-my-cauldron'

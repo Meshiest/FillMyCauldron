@@ -54,8 +54,11 @@ java {
 }
 
 jar {
+	def archivesName = project.base.archivesName.get()
+	inputs.property "archivesName", archivesName
+
 	from("LICENSE") {
-		rename { "${it}_${project.base.archivesName.get()}"}
+		rename { "${it}_$archivesName"}
 	}
 }
 
